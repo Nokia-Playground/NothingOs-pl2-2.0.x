@@ -92,3 +92,36 @@ jobs:
               --title "NothingOS 2.0.x PL2 (${{ steps.meta.outputs.version }})" \
               -R "${{ github.repository }}"
           fi
+
+      - name: Write build summary
+        if: success()
+        run: |
+          {
+            echo "## Build Succeeded"
+            echo "- **Version:** \`${{ steps.meta.outputs.version }}\`"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            if [[ "${{ steps.meta.outputs.publish }}" == "true" ]]; then
+              echo "- **Release:** https://github.com/${{ github.repository }}/releases/tag/${{ steps.meta.outputs.version }}"
+            fi
+            echo ""
+            echo "### Output Checksums"
+            echo '```'
+            cat out/*.sha256 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write failure summary
+        if: failure()
+        run: |
+          {
+            echo "## Build Failed"
+            echo "- **Version:** \`${{ steps.meta.outputs.version }}\`"
+            echo "- **Ref:** \`${{ github.ref }}\`"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            echo "- **Run Logs:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo ""
+            echo "### Runner Disk Usage"
+            echo '```'
+            df -h || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
