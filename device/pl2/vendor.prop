@@ -1,0 +1,2 @@
+# Device-specific properties merged into /vendor/build.prop during CI build.
+# Format: key=value (lines starting with # are ignored).

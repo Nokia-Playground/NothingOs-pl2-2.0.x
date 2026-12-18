@@ -1,0 +1,3 @@
+# Device-specific properties merged into /system/build.prop during CI build.
+# Format: key=value (lines starting with # are ignored).
+# Existing keys in system/build.prop will be updated in place; new keys are appended.

@@ -1,0 +1,4 @@
+# Paths to delete from the mounted system image (relative to image root).
+# Example:
+# system/priv-app/SomeBloatApp
+# system/app/UnusedApp
