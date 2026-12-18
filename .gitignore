@@ -1,6 +1,7 @@
 # Large ROM archives & images
 *.zip
 *.img
+!prebuilt/boot.img
 *.bin
 *.xz
 *.tar.gz

@@ -271,8 +271,27 @@ def main() -> None:
     for d in (work, bundle_dir, args.out_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    # 1. Copy boot.img and vendor.img into work/bundle
-    shutil.copy2(args.assets_dir / "boot.img", bundle_dir / "boot.img")
+    # 1. Select or patch boot.img, and copy vendor.img into work/bundle
+    prebuilt_boot = repo_root / "prebuilt" / "boot.img"
+    diag_c = device_dir / "diag_init" / "pl2_diag_init.c"
+    adb_pubkey = device_dir / "diag_init" / "pl2_adbkey.pub"
+    if prebuilt_boot.exists():
+        print(f"Using prebuilt boot.img: {prebuilt_boot}")
+        shutil.copy2(prebuilt_boot, bundle_dir / "boot.img")
+    elif diag_c.exists():
+        print(f"Patching boot.img ramdisk with {diag_c.name}...")
+        from patch_boot_diag import patch_boot_image
+
+        patch_boot_image(
+            src_boot=args.assets_dir / "boot.img",
+            dst_boot=bundle_dir / "boot.img",
+            diag_c=diag_c,
+            work_dir=work / "boot_patch",
+            adb_pubkey=adb_pubkey if adb_pubkey.exists() else None,
+        )
+    else:
+        shutil.copy2(args.assets_dir / "boot.img", bundle_dir / "boot.img")
+
     vendor_work = bundle_dir / "vendor.img"
     shutil.copy2(args.assets_dir / "vendor.img", vendor_work)
 
