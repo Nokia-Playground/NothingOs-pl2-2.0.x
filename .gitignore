@@ -1,0 +1,20 @@
+# Large ROM archives & images
+*.zip
+*.img
+*.bin
+*.xz
+*.tar.gz
+
+# Local working, upload, and reference directories
+upload/
+reference-tools/
+work/
+out/
+tmp/
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
