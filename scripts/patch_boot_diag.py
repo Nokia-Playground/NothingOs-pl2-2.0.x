@@ -59,6 +59,7 @@ def patch_boot_image(
     adb_pubkey: Path | None = None,
 ) -> None:
     """Compile pl2_diag_init.c, inject into boot.img ramdisk, and repack boot.img."""
+    work_dir = work_dir.resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     raw = src_boot.read_bytes()
     if raw[0:8] != b"ANDROID!":
