@@ -1,0 +1,58 @@
+name: Update Prebuilt Boot Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/update-prebuilt-boot.yml"
+      - "device/pl2/diag_init/**"
+      - "scripts/patch_boot_diag.py"
+
+permissions:
+  contents: write
+
+jobs:
+  patch-boot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain and boot tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu cpio gzip python3
+
+      - name: Download base boot.img
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work
+          gh release download base -R "${{ github.repository }}" -p boot.img -D work
+
+      - name: Patch boot.img ramdisk into prebuilt/boot.img
+        run: |
+          ADB_ARG=""
+          if [[ -f device/pl2/diag_init/pl2_adbkey.pub ]]; then
+            ADB_ARG="--adb-pubkey device/pl2/diag_init/pl2_adbkey.pub"
+          fi
+          python3 scripts/patch_boot_diag.py \
+            --src work/boot.img \
+            --dst prebuilt/boot.img \
+            --diag-c device/pl2/diag_init/pl2_diag_init.c \
+            --work-dir work/boot_patch \
+            $ADB_ARG
+          ls -lh prebuilt/boot.img
+
+      - name: Commit and push prebuilt/boot.img
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prebuilt/boot.img
+          if git diff --cached --quiet; then
+            echo "prebuilt/boot.img unchanged."
+          else
+            git commit -m "prebuilt(boot): update patched boot.img with pl2_diag_init [skip ci]"
+            git push origin main
+          fi
