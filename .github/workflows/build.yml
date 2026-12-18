@@ -16,6 +16,8 @@ on:
         type: boolean
         default: true
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -43,7 +45,11 @@ jobs:
         id: meta
         run: |
           if [[ "${{ github.event_name }}" == "push" ]]; then
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+              echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            else
+              echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            fi
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
