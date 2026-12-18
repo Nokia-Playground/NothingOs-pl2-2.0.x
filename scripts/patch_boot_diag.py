@@ -13,8 +13,33 @@ from pathlib import Path
 
 LOGDUMP_FSTAB_LINE = (
     "/dev/block/by-name/logdump\t/metadata\text4\t"
-    "nosuid,nodev,noatime\twait,check,formattable,first_stage_mount"
+    "nosuid,nodev,noatime\twait,formattable,first_stage_mount"
 )
+
+
+def patch_prop_default(prop_path: Path) -> None:
+    """Set early-ADB debug properties in ramdisk prop.default."""
+    if not prop_path.exists():
+        return
+    updates = {
+        "ro.adb.secure": "0",
+        "ro.debuggable": "1",
+        "persist.sys.usb.config": "mtp,adb",
+    }
+    remaining = dict(updates)
+    out_lines: list[str] = []
+    for line in prop_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            key = stripped.split("=", 1)[0].strip()
+            if key in remaining:
+                out_lines.append(f"{key}={remaining.pop(key)}")
+                continue
+        out_lines.append(line)
+    for key, val in remaining.items():
+        out_lines.append(f"{key}={val}")
+    prop_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+    print("Patched ramdisk prop.default for early ADB")
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
@@ -117,6 +142,7 @@ def patch_boot_image(
         shutil.copy2(adb_pubkey, dst_key)
         os.chmod(dst_key, 0o644)
         print(f"Embedded ADB public key: {adb_pubkey}")
+        patch_prop_default(rootfs / "prop.default")
 
     patch_fstab(rootfs / "first_stage_ramdisk" / "fstab.qcom")
 

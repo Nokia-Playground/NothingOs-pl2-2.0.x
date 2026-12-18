@@ -1,0 +1,10 @@
+# Debug-only early ADB enablement for bring-up (remove for final release builds)
+on post-fs-data
+    setprop persist.sys.usb.config mtp,adb
+    setprop sys.usb.config mtp,adb
+    start adbd
+
+on boot
+    setprop persist.sys.usb.config mtp,adb
+    setprop sys.usb.config mtp,adb
+    start adbd
