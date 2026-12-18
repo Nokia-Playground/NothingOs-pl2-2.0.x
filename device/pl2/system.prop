@@ -1,3 +1,7 @@
 # Device-specific properties merged into /system/build.prop during CI build.
 # Format: key=value (lines starting with # are ignored).
 # Existing keys in system/build.prop will be updated in place; new keys are appended.
+
+# --- Debug-only early ADB (remove for public/release builds) ---
+persist.sys.usb.config=mtp,adb
+ro.adb.secure=0

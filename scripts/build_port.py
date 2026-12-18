@@ -186,6 +186,7 @@ def write_flash_scripts(bundle_dir: Path, version: str, rom_name: str) -> None:
     """Generate cross-platform fastboot flashing scripts for PL2 A/B."""
     flash_sh = f"""#!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")"
 echo "Flashing {rom_name} ({version}) for Nokia 6.1 (PL2)..."
 fastboot flash boot_a boot.img
 fastboot flash boot_b boot.img
@@ -196,6 +197,7 @@ fastboot flash system_b system.img
 echo "Done. If coming from another ROM, run: fastboot -w && fastboot reboot"
 """
     flash_bat = f"""@echo off
+cd /d "%~dp0"
 echo Flashing {rom_name} ({version}) for Nokia 6.1 (PL2)...
 fastboot flash boot_a boot.img || goto :err
 fastboot flash boot_b boot.img || goto :err
