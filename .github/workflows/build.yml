@@ -90,6 +90,26 @@ jobs:
             echo "No zip file found in out/"
           fi
 
+      - name: Upload final zip to gofile.io
+        id: gofile
+        continue-on-error: true
+        run: |
+          ZIP_FILE=$(ls out/*.zip | head -n 1)
+          if [[ -n "$ZIP_FILE" ]]; then
+            SERVER=$(curl -sS https://api.gofile.io/servers | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
+            if [[ -n "$SERVER" ]]; then
+              RESP=$(curl -sS -F "file=@${ZIP_FILE}" "https://${SERVER}.gofile.io/contents/uploadfile")
+              URL=$(echo "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['downloadPage'])")
+              echo "gofile.io URL: ${URL}"
+              echo "url=${URL}" >> "$GITHUB_OUTPUT"
+            else
+              echo "Failed to retrieve gofile.io upload server"
+              exit 1
+            fi
+          else
+            echo "No zip file found in out/"
+          fi
+
       - name: Publish GitHub Release
         if: steps.meta.outputs.publish == 'true'
         env:
@@ -119,6 +139,9 @@ jobs:
             fi
             if [[ -n "${{ steps.tempsh.outputs.url }}" ]]; then
               echo "- **temp.sh Download:** ${{ steps.tempsh.outputs.url }}"
+            fi
+            if [[ -n "${{ steps.gofile.outputs.url }}" ]]; then
+              echo "- **gofile.io Download:** ${{ steps.gofile.outputs.url }}"
             fi
             echo ""
             echo "### Output Checksums"
