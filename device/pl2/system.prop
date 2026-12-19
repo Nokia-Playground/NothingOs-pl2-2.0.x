@@ -6,5 +6,8 @@
 persist.sys.usb.config=mtp,adb
 ro.adb.secure=0
 
-# Match PL2 vendor/firmware security patch (testing keymaster-3-0 configure -38)
-ro.build.version.security_patch=2021-04-01
+# Match prebuilt/boot.img header os_patch_level (2024-01) so QTEE keymaster-3-0 configure() succeeds
+ro.build.version.security_patch=2024-01-05
+
+# Point NothingOS libmedia.so to PL2 vendor's media_profiles XML (fixes zygote64 crash)
+media.settings.xml=/vendor/etc/media_profiles_V1_0.xml
