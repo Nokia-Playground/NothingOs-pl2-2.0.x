@@ -1,0 +1,16 @@
+# Device-specific properties merged into /system/build.prop during CI build.
+# Format: key=value (lines starting with # are ignored).
+# Existing keys in system/build.prop will be updated in place; new keys are appended.
+
+# --- Debug-only early ADB (remove for public/release builds) ---
+persist.sys.usb.config=mtp,adb
+ro.adb.secure=0
+
+# Match prebuilt/boot.img header os_patch_level (2024-01) so QTEE keymaster-3-0 configure() succeeds
+ro.build.version.security_patch=2024-01-05
+
+# Point NothingOS libmedia.so to PL2 vendor's media_profiles XML (fixes zygote64 crash)
+media.settings.xml=/vendor/etc/media_profiles_V1_0.xml
+
+# Temporary bring-up workaround: skip Setup Wizard while GmsCore Chimera is broken
+ro.setupwizard.mode=DISABLED

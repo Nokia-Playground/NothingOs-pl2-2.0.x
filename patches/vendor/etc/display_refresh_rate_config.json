@@ -1,0 +1,9 @@
+{
+  "configs": [
+    {
+      "package": "com.android.systemui",
+      "rate": "60,60,60",
+      "disableSv": false
+    }
+  ]
+}
