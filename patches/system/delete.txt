@@ -17,3 +17,7 @@ system/system_ext/framework/oat/arm/qti-telephony-common.odex
 system/system_ext/framework/oat/arm/qti-telephony-common.vdex
 system/system_ext/framework/oat/arm64/qti-telephony-common.odex
 system/system_ext/framework/oat/arm64/qti-telephony-common.vdex
+
+# Disable NothingOS logkit triggers and dead vendor.perfservice init (perf-hal-2-0 already runs)
+system/system_ext/etc/init/nt_logkit.rc
+system/system_ext/etc/init/perfservice.rc
