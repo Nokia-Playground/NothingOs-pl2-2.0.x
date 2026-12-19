@@ -11,3 +11,9 @@ system/app/NfcNci
 # by /system/product/etc/build.prop=OPTIONAL, and GmsCore Chimera currently rejects its modules).
 system/system_ext/priv-app/SetupWizard
 system/system_ext/priv-app/NothingSetupWizardOverlay
+
+# Drop stale prebuilt oat files for patched qti-telephony-common.jar (fixes com.android.phone crash loop)
+system/system_ext/framework/oat/arm/qti-telephony-common.odex
+system/system_ext/framework/oat/arm/qti-telephony-common.vdex
+system/system_ext/framework/oat/arm64/qti-telephony-common.odex
+system/system_ext/framework/oat/arm64/qti-telephony-common.vdex
