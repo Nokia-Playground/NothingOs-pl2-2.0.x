@@ -1,0 +1,10 @@
+{
+  "device": "PL2",
+  "codename": "PL2_sprout",
+  "rom_name": "NothingOS-2.0.x",
+  "partitions": {
+    "boot": 41992192,
+    "vendor": 1073741824,
+    "system": 3221225472
+  }
+}
