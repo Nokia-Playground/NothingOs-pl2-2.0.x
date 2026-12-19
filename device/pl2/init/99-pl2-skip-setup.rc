@@ -1,0 +1,13 @@
+# Temporary bring-up helper: mark device provisioned on boot so fresh userdata
+# wipes land directly on Nothing Launcher without Setup Wizard blocking UI.
+
+on property:sys.boot_completed=1
+    start pl2_skip_setup
+
+service pl2_skip_setup /system/bin/sh /system/bin/pl2_skip_setup.sh
+    class main
+    user root
+    group root system shell
+    seclabel u:r:init:s0
+    oneshot
+    disabled
