@@ -2,3 +2,7 @@
 # Example:
 # system/priv-app/SomeBloatApp
 # system/app/UnusedApp
+
+# PL2 uses Samsung NFC (ro.boot.nfc=sec), while NothingOS NfcNci.apk is persistent
+# and crash-loops on missing com.android.nfc.NfcService$NxpNfcAdapterService.
+system/app/NfcNci
