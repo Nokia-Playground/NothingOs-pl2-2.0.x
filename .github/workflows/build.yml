@@ -72,19 +72,6 @@ jobs:
             --version "${{ steps.meta.outputs.version }}"
           ls -lh out/
 
-      - name: Upload final zip to temp.sh
-        id: tempsh
-        continue-on-error: true
-        run: |
-          ZIP_FILE=$(ls out/*.zip | head -n 1)
-          if [[ -n "$ZIP_FILE" ]]; then
-            URL=$(curl -sS -F "file=@${ZIP_FILE}" https://temp.sh/upload | tr -d '\r\n')
-            echo "temp.sh URL: ${URL}"
-            echo "url=${URL}" >> "$GITHUB_OUTPUT"
-          else
-            echo "No zip file found in out/"
-          fi
-
       - name: Upload final zip to gofile.io
         id: gofile
         continue-on-error: true
@@ -131,9 +118,6 @@ jobs:
             echo "- **Commit:** \`${{ github.sha }}\`"
             if [[ "${{ steps.meta.outputs.publish }}" == "true" ]]; then
               echo "- **Release:** https://github.com/${{ github.repository }}/releases/tag/${{ steps.meta.outputs.version }}"
-            fi
-            if [[ -n "${{ steps.tempsh.outputs.url }}" ]]; then
-              echo "- **temp.sh Download:** ${{ steps.tempsh.outputs.url }}"
             fi
             if [[ -n "${{ steps.gofile.outputs.url }}" ]]; then
               echo "- **gofile.io Download:** ${{ steps.gofile.outputs.url }}"
