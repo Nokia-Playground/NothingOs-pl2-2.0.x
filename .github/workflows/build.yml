@@ -18,6 +18,7 @@ on:
   push:
     branches:
       - main
+      - Nos-2.0.3
     tags:
       - "v*"
 
