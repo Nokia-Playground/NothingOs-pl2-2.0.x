@@ -40,7 +40,7 @@
 ### Known Remaining Items
 - **`GmsCore` Chimera `No usable modules` (OPEN — not yet fixed):**
   - Even after wiping `/data/user_de/0/com.google.android.gms/app_chimera/*` and rebooting cleanly, `GmsCore` (`/system/product/priv-app/GmsCore/GmsCore.apk`, v23.10.15) rejects its module set (`InvalidConfigException: No usable modules`), never creates `current_config.fb`, and causes `GoogleServicesActivity` to return `RESULT_CANCELED` in a loop.
-  - Workaround applied: skipped Setup Wizard live (`device_provisioned=1`, `user_setup_complete=1`, disabled `com.google.android.setupwizard` and `com.android.setupwizard.overlay`) and set `ro.setupwizard.mode=DISABLED` in `device/pl2/system.prop`.
+  - Definitive Setup Wizard bypass in repo: removed `system/system_ext/priv-app/SetupWizard` and `system/system_ext/priv-app/NothingSetupWizardOverlay` in `patches/system/delete.txt` (because `/system/product/etc/build.prop` sets `ro.setupwizard.mode=OPTIONAL`, overriding `/system/build.prop`). Live device also bypassed via `device_provisioned=1`, `user_setup_complete=1`, and `pm disable-user`.
 - `com.android.phone` occasionally throws `SecurityException: getImsFeatureState: Neither user 1001 nor current process has android.permission.READ_PHONE_STATE` (via `org.codeaurora.ims` / `ScbmHandler`). Only happened 1–2× per boot (down from 36×).
 
 ---

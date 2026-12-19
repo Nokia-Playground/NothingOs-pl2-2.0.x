@@ -6,3 +6,8 @@
 # PL2 uses Samsung NFC (ro.boot.nfc=sec), while NothingOS NfcNci.apk is persistent
 # and crash-loops on missing com.android.nfc.NfcService$NxpNfcAdapterService.
 system/app/NfcNci
+
+# Definitive Setup Wizard bypass (ro.setupwizard.mode in /system/build.prop is overridden
+# by /system/product/etc/build.prop=OPTIONAL, and GmsCore Chimera currently rejects its modules).
+system/system_ext/priv-app/SetupWizard
+system/system_ext/priv-app/NothingSetupWizardOverlay
