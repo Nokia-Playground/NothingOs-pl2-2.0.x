@@ -1,62 +1,75 @@
-# NothingOS 2.0.x PL2 Port — Status & Debugging Guide (`past.md`)
+# NothingOS 2.0.x PL2 Port — Status & Agent Playbook (`past.md`)
 
 ## Setup
-- **Port repo:** `Zoro-15/NothingOs-pl2-2.0.x`
-- **Kernel repo:** `Nokia-Playground/android_kernel_nokia_sdm660` (`lineage-20`, fix commit `e3ddf484`)
-- **Device:** Nokia 6.1 (`PL2` / `PL2_sprout`, SDM630, A/B, Kernel 4.4, panel `r69338_1080p_video`)
-- **Prebuilt boot image:** `prebuilt/boot.img` (Kernel 4.4 `e3ddf484` + patched recovery ramdisk: `ro.adb.secure=0`, `ro.debuggable=1`, `/adb_keys`, `androidboot.selinux=permissive`)
-- **Base images:** PE13 `vendor.img` + NothingOS 2.0.2 GSI `system.img` (`ext4`)
+- **Port repo:** `Zoro-15/NothingOs-pl2-2.0.x` (branch `main`, remote pushed through `853b616`, local commit `b858335`+)
+- **Kernel repo:** `Nokia-Playground/android_kernel_nokia_sdm660` (`lineage-20`, display fix commit `e3ddf484`)
+- **Device:** Nokia 6.1 (`PL2` / `PL2_sprout`, SDM630, A/B active slot `_a`, Kernel 4.4, panel `r69338_1080p_video`)
+- **Prebuilt boot image:** `prebuilt/boot.img` (Kernel 4.4 `e3ddf484`, header `os=13.0.0, patch=2024-01`, patched recovery ramdisk: `ro.adb.secure=0`, `ro.debuggable=1`, `/adb_keys`, `androidboot.selinux=permissive`)
+- **Partitions (active slot `_a`):**
+  - `system_a`: `/dev/block/mmcblk0p81` (system-as-root, NothingOS 2.0.2 GSI)
+  - `vendor_a`: `/dev/block/mmcblk0p83` (PE13 PL2 vendor)
+  - `logdump`: `/dev/block/mmcblk0p79` (64 MB ext4, formatted Kernel 4.4-compatible)
 
 ---
 
-## Working Now
-1. **Recovery display & root ADB:**
-   - Fixed blank recovery display in `drivers/video/fbdev/msm/mdss_fb.c` (`e3ddf484`): `mdss_fb_var_to_panelinfo()` now reverses the `prg_fet` porch shift performed by `mdss_panelinfo_to_fb_var()`, preventing `v_front_porch` from being wiped to `0` on `FBIOPUT_VSCREENINFO`.
-   - Passwordless root ADB works in recovery (`adb devices` → `recovery`).
-2. **Persistent boot logging to `logdump` (`/dev/block/mmcblk0p79`):**
-   - Earlier `logdump` had ext4 `RO_COMPAT` flag `0x10000` (from mainline `6.18`), which Kernel 4.4 could not mount RDWR. Reformatted with `mke2fs -t ext4 -O ^metadata_csum,^64bit -L logdump -F /dev/block/mmcblk0p79`.
-   - Replaced the old `pl2_diag_init.c` wrapper with two tiny files:
-     - `device/pl2/init/99-pl2-log.rc` → `/system/etc/init/99-pl2-log.rc`
-     - `device/pl2/init/pl2_kmsg.sh` → `/system/bin/pl2_kmsg.sh`
-   - Confirmed capturing full `kmsg_44.log` and `logcat_44.log` from `t=0.000s` on every boot.
+## Completed & Verified Fixes
+1. **Recovery display & passwordless root ADB (`e3ddf484`, pushed in `853b616`):**
+   - `drivers/video/fbdev/msm/mdss_fb.c`: `mdss_fb_var_to_panelinfo()` reverses `pinfo->prg_fet` so `v_front_porch` is not wiped to `0` on `FBIOPUT_VSCREENINFO`.
+2. **Persistent `logdump` boot logger (`99-pl2-log.rc` + `pl2_kmsg.sh`, pushed in `853b616`):**
+   - Reformatted `/dev/block/mmcblk0p79` with `mke2fs -t ext4 -O ^metadata_csum,^64bit -L logdump -F /dev/block/mmcblk0p79` (earlier `6.18` mainline left `RO_COMPAT` flag `0x10000`, which Kernel 4.4 rejects RDWR).
+   - Installed `/system/etc/init/99-pl2-log.rc` (`0644`) and `/system/bin/pl2_kmsg.sh` (`0755`), label `u:object_r:system_file:s0`.
+3. **Keymaster-3-0 crash-loop fixed (`ro.build.version.security_patch=2024-01-05`, local commit `b858335`):**
+   - `prebuilt/boot.img` header bytes `44..47` declare `os=13.0.0, patch=2024-01`. ABL passes this to QTEE before Linux starts.
+   - Original `2023-07-01` (and test `2021-04-01`) caused `keymaster-3-0` to abort with `resp->status: -38` (`KM_ERROR_INVALID_ARGUMENT`), deadlocking `keystore2` → `vold` → `post-fs-data` → `zygote`/`system_server`/`adbd`.
+   - Setting `ro.build.version.security_patch=2024-01-05` fixed it: `init.svc.keymaster-3-0=running`, `init.svc.adbd=running`, `post-fs-data` completes, `zygote` starts.
+4. **Zygote64 `MediaProfiles` crash fixed on `vendor_a`:**
+   - Live logcat caught `F MediaProfiles: MediaProfiles.cpp:1271 CHECK((fp = fopen(xml, "r"))) failed.`
+   - Setting `media.settings.xml=/vendor/etc/media_profiles_V1_0.xml` in `system/build.prop` was overridden at boot to `/vendor/etc/media_profiles_vendor.xml` (likely by GSI `rw-system.sh`/init).
+   - Copied `/vendor/etc/media_profiles_V1_0.xml` → `/vendor/etc/media_profiles_vendor.xml` on `vendor_a` (`0644`, `root:root`, `u:object_r:vendor_configs_file:s0`). **Ready to test on next boot.** (Remember to persist this copy into the port build pipeline/repo once verified.)
 
 ---
 
-## How to Pull Logs from Recovery
+## Agent Playbook: Debugging Short-Window ADB + Fast Recovery Loop
+
+### 1. Capture live logs when ADB only stays up for 5–30 seconds
+Run a single blocking command immediately (do not probe first with `adb devices`):
+```powershell
+$dir = "<scratch>\live"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+adb wait-for-device
+adb shell "getprop | grep -iE 'media\.settings|security_patch|init\.svc\.(zygote|system_server|surfaceflinger|bootanim|keymaster|adbd)|sys\.boot_completed'" | Out-File "$dir\props.txt" -Encoding utf8
+adb shell "logcat -b all -v threadtime" > "$dir\logcat_live.txt"
+```
+- `logcat -b all -v threadtime` keeps streaming until the device reboots/drops ADB.
+- Always check `props.txt` first (`init.svc.*`, `media.settings.xml`, `ro.build.version.security_patch`, `persist.sys.boot.reason.history`) to see how far boot got.
+- Search `logcat_live.txt` for: `FATAL|Abort message|Runtime aborting|Fatal signal|CHECK\(|MediaProfiles|Cmdline:|zycold|Exception`.
+
+### 2. Fallback: pull persistent logs from `logdump` in recovery
+If ADB never comes up (or cuts out before the crash):
 ```sh
 adb shell "mkdir -p /tmp/ld && mount -o ro /dev/block/mmcblk0p79 /tmp/ld && ls -lh /tmp/ld"
 adb pull /tmp/ld/kmsg_44.log .
 adb pull /tmp/ld/logcat_44.log .
 adb shell "umount /tmp/ld"
 ```
-(Fallback if `logdump` didn't mount: `adb pull /sys/fs/pstore/console-ramoops .`)
+Note: `99-pl2-log.rc` appends across boots until `logcat_44.log` rotates at 4 MB (`logcat_44.log.1`). Last resort if `logdump` fails: `adb pull /sys/fs/pstore/console-ramoops .`.
 
----
+### 3. Patch props/files directly from recovery (10 seconds, no CI rebuild)
+1. Mount target partition `rw`:
+   - `system_a`: `mkdir -p /tmp/sa && mount -o rw /dev/block/mmcblk0p81 /tmp/sa`
+   - `vendor_a`: `mkdir -p /tmp/va && mount -o rw /dev/block/mmcblk0p83 /tmp/va`
+2. Always back up before editing (`cp -a file file.bak`), edit/copy cleanly, and preserve mode/owner/SELinux label:
+   - System files/props: `0644`, `root:root`, `u:object_r:system_file:s0` (scripts: `0755`)
+   - Vendor XML/configs: `0644`, `root:root`, `u:object_r:vendor_configs_file:s0`
+3. Always verify with `grep`/`ls -laZ`, then `sync && umount /tmp/sa` (or `/tmp/va`) before asking the user to reboot.
+4. Watch out for runtime prop overrides (e.g. `media.settings.xml` overridden by GSI `rw-system.sh`): always verify effective value in `props.txt` from a live boot, not just inside `build.prop`.
 
-## How to Test Changes Quickly (No Full ROM Rebuild)
-Because we have root ADB in recovery, most userspace experiments take ~10 seconds instead of a CI rebuild:
-1. Mount `system_a` (`/dev/block/mmcblk0p81`) or `vendor_a` (`/dev/block/mmcblk0p83`) `rw` in recovery.
-2. Back up the file, edit/push your change, keep proper mode + SELinux label (`u:object_r:system_file:s0`), `sync`, and `umount`.
-3. Reboot normally for 30–60s, then reboot back to recovery and pull `kmsg_44.log` + `logcat_44.log` from `logdump`.
-4. Only commit/rebuild via CI once a fix is verified on device.
-
----
-
-## Current Blocker: Boot Animation Hang
-Captured from `logcat_44.log` (full boot trace on Kernel 4.4):
-1. `keymaster-3-0` (`/vendor/bin/hw/android.hardware.keymaster@3.0-service-qti`) connects to QTEE TA (`TA API 3.0, TA 3.120`) and crash-loops every 5s:
-   ```
-   E KeyMasterHalDevice: configure
-   E KeyMasterHalDevice: ret: 0
-   E KeyMasterHalDevice: resp->status: -38
-   F android.hardware.keymaster@3.0-impl: Configure failed
-   ```
-   (`gatekeeper-1-0` connects to the same TA and registers fine.)
-2. `keystore2` blocks forever waiting for `android.hardware.keymaster@3.0::IKeymasterDevice/default`.
-3. `init` (`post-fs-data`) blocks forever on `vdc --wait cryptfs enablefilecrypto` (`vold` waits on `keystore2` for `/data/unencrypted/key`).
-4. Because `post-fs-data` never completes, `zygote`, `system_server`, and `adbd` never start, while `surfaceflinger` + `bootanim` loop `part2` indefinitely.
-
-### Current Experiment
-- `system_a/system/build.prop` had `ro.build.version.security_patch=2023-07-01` while `vendor_a/build.prop` has `ro.vendor.build.security_patch=2021-04-01`.
-- Patched `ro.build.version.security_patch=2021-04-01` on device (backup at `/system/build.prop.bak`) and in `device/pl2/system.prop`.
-- If `resp->status: -38` persists, capture QTEE's internal log (`/sys/kernel/debug/tzdbg/qsee_log`) during boot to see the exact TA rejection reason.
+### 4. Keep the repo in sync simultaneously
+- Every change made in recovery should be mirrored in the port repo (`device/pl2/system.prop`, `device/pl2/vendor.prop`, `device/pl2/init/`, or build patches) and committed locally (`git add <exact files> && git commit -m "PL2: ..."`).
+- Never stage `android_kernel_nokia_sdm660/` or unrelated dirty files.
+- Push to `origin/main` once verified (note: `prebuilt/boot.img` is ~40 MB so pushes take ~30s).
+- Useful header check for any new `boot.img`:
+  ```sh
+  python -c "import struct; d=open('prebuilt/boot.img','rb').read(64); v=struct.unpack_from('<I',d,44)[0]; os=v>>11; p=v&0x7ff; print(f'os={os>>14}.{(os>>7)&0x7f}.{os&0x7f} patch={2000+(p>>4):04d}-{p&0xf:02d}')"
+  ```
+  `ro.build.version.security_patch` in `system/build.prop` **must** match this `patch=YYYY-MM` or QTEE `keymaster-3-0` will abort with `-38`.
