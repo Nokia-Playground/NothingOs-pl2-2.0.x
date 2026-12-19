@@ -29,11 +29,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Maximize free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android || true
-          df -h
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
