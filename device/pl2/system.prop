@@ -5,3 +5,6 @@
 # --- Debug-only early ADB (remove for public/release builds) ---
 persist.sys.usb.config=mtp,adb
 ro.adb.secure=0
+
+# Match PL2 vendor/firmware security patch (testing keymaster-3-0 configure -38)
+ro.build.version.security_patch=2021-04-01
