@@ -14,3 +14,6 @@ media.settings.xml=/vendor/etc/media_profiles_V1_0.xml
 
 # Temporary bring-up workaround: skip Setup Wizard while GmsCore Chimera is broken
 ro.setupwizard.mode=DISABLED
+
+# Disable NothingOS logkit service/daemon triggers
+ro.logkit.enabled=0
