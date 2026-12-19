@@ -25,7 +25,23 @@
 4. **Zygote64 `MediaProfiles` crash fixed on `vendor_a`:**
    - Live logcat caught `F MediaProfiles: MediaProfiles.cpp:1271 CHECK((fp = fopen(xml, "r"))) failed.`
    - Setting `media.settings.xml=/vendor/etc/media_profiles_V1_0.xml` in `system/build.prop` was overridden at boot to `/vendor/etc/media_profiles_vendor.xml` (likely by GSI `rw-system.sh`/init).
-   - Copied `/vendor/etc/media_profiles_V1_0.xml` → `/vendor/etc/media_profiles_vendor.xml` on `vendor_a` (`0644`, `root:root`, `u:object_r:vendor_configs_file:s0`). **Ready to test on next boot.** (Remember to persist this copy into the port build pipeline/repo once verified.)
+   - Copied `/vendor/etc/media_profiles_V1_0.xml` → `/vendor/etc/media_profiles_vendor.xml` on `vendor_a` (`0644`, `root:root`, `u:object_r:vendor_configs_file:s0`). **Verified: device boots to `sys.boot_completed=1`.**
+5. **UI/Setup freeze (`NtRefreshRateController` NPE in `WindowManager`) fixed:**
+   - Missing `/vendor/etc/display_refresh_rate_config.json` left `NtRefreshRateController.mAppRefreshRateInfo` null, causing unhandled `NullPointerException` in `voteNtPreferredModeId()` during `DisplayContent.lambda$new$8` / `performSurfacePlacement`.
+   - Every new window (including `SIMMissingActivity` and the ANR dialog) got stuck in `mDrawState=COMMIT_DRAW_PENDING` / `inputConfig=NOT_VISIBLE` with `FocusedWindows: <none>`.
+   - Added `/vendor/etc/display_refresh_rate_config.json` (`0644`, `root:root`, `u:object_r:vendor_configs_file:s0`) with 60 Hz schema (`configs` → `package`, `rate`, `disableSv`). Mirrored in `patches/vendor/etc/display_refresh_rate_config.json`.
+   - **Verified after `ctl.restart zygote`:** 0 `NtRefreshRateController` NPEs, 0 ANRs, `FocusedWindows` = `result='OK'`, Setup Wizard advances normally.
+6. **`com.android.nfc` persistent crash-loop stopped:**
+   - PL2 uses Samsung NFC (`ro.boot.nfc=sec`), while NothingOS `NfcNci.apk` crashed 1,434× on `NoClassDefFoundError: Lcom/android/nfc/NfcService$NxpNfcAdapterService;` (even after `pm disable`, because `android:persistent="true"`).
+   - Moved `/system/app/NfcNci` → `/system/NfcNci.bak` on `system_a` (takes full effect on next reboot). Mirrored in `patches/system/delete.txt`.
+7. **Old `/data` mismatch (`android.process.acore` crash-loop):**
+   - Fixed by wiping userdata from recovery (0 crashes since).
+
+### Known Remaining Items
+- **`GmsCore` Chimera `No usable modules` (OPEN — not yet fixed):**
+  - Even after wiping `/data/user_de/0/com.google.android.gms/app_chimera/*` and rebooting cleanly, `GmsCore` (`/system/product/priv-app/GmsCore/GmsCore.apk`, v23.10.15) rejects its module set (`InvalidConfigException: No usable modules`), never creates `current_config.fb`, and causes `GoogleServicesActivity` to return `RESULT_CANCELED` in a loop.
+  - Workaround applied: skipped Setup Wizard live (`device_provisioned=1`, `user_setup_complete=1`, disabled `com.google.android.setupwizard` and `com.android.setupwizard.overlay`) and set `ro.setupwizard.mode=DISABLED` in `device/pl2/system.prop`.
+- `com.android.phone` occasionally throws `SecurityException: getImsFeatureState: Neither user 1001 nor current process has android.permission.READ_PHONE_STATE` (via `org.codeaurora.ims` / `ScbmHandler`). Only happened 1–2× per boot (down from 36×).
 
 ---
 

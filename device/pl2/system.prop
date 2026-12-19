@@ -11,3 +11,6 @@ ro.build.version.security_patch=2024-01-05
 
 # Point NothingOS libmedia.so to PL2 vendor's media_profiles XML (fixes zygote64 crash)
 media.settings.xml=/vendor/etc/media_profiles_V1_0.xml
+
+# Temporary bring-up workaround: skip Setup Wizard while GmsCore Chimera is broken
+ro.setupwizard.mode=DISABLED
