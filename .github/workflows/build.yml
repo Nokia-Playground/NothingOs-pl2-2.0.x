@@ -1,0 +1,128 @@
+name: Build NothingOS PL2 Port
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v0.1.0-alpha)"
+        required: true
+        default: "v0.1.0-alpha"
+      prerelease:
+        description: "Mark GitHub release as pre-release"
+        type: boolean
+        default: true
+      publish_release:
+        description: "Publish GitHub release after build"
+        type: boolean
+        default: true
+  push:
+    branches:
+      - main
+      - Nos-2.0.2
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Maximize free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android || true
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Android image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y android-sdk-libsparse-utils e2fsprogs attr python3 gcc-aarch64-linux-gnu cpio gzip
+
+      - name: Determine version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+              echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            else
+              echo "version=dev-${GITHUB_REF_NAME}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "publish=${{ inputs.publish_release }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download and verify base assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p assets
+          gh release download base -R "${{ github.repository }}" -D assets
+          cp base-assets.sha256 assets/
+          (cd assets && sha256sum -c base-assets.sha256)
+
+      - name: Run port build pipeline
+        run: |
+          sudo python3 scripts/build_port.py \
+            --assets-dir assets \
+            --out-dir out \
+            --work-dir work \
+            --version "${{ steps.meta.outputs.version }}"
+          ls -lh out/
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FLAGS="--generate-notes"
+          if [[ "${{ steps.meta.outputs.prerelease }}" == "true" ]]; then
+            FLAGS="$FLAGS --prerelease"
+          fi
+          if gh release view "${{ steps.meta.outputs.version }}" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "${{ steps.meta.outputs.version }}" out/* --clobber -R "${{ github.repository }}"
+          else
+            gh release create "${{ steps.meta.outputs.version }}" out/* $FLAGS \
+              --title "NothingOS 2.0.x PL2 (${{ steps.meta.outputs.version }})" \
+              -R "${{ github.repository }}"
+          fi
+
+      - name: Write build summary
+        if: success()
+        run: |
+          {
+            echo "## Build Succeeded"
+            echo "- **Version:** \`${{ steps.meta.outputs.version }}\`"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            if [[ "${{ steps.meta.outputs.publish }}" == "true" ]]; then
+              echo "- **Release:** https://github.com/${{ github.repository }}/releases/tag/${{ steps.meta.outputs.version }}"
+            fi
+            echo ""
+            echo "### Output Checksums"
+            echo '```'
+            cat out/*.sha256 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write failure summary
+        if: failure()
+        run: |
+          {
+            echo "## Build Failed"
+            echo "- **Version:** \`${{ steps.meta.outputs.version }}\`"
+            echo "- **Ref:** \`${{ github.ref }}\`"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            echo "- **Run Logs:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo ""
+            echo "### Runner Disk Usage"
+            echo '```'
+            df -h || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

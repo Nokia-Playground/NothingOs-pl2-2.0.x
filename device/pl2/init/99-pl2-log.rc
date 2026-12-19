@@ -1,0 +1,25 @@
+# Temporary bring-up logger: streams kmsg + logcat to logdump (mmcblk0p79)
+
+on post-fs
+    mkdir /mnt/pl2_log 0755 root root
+    mount ext4 /dev/block/mmcblk0p79 /mnt/pl2_log rw noatime nodiratime
+    start pl2_kmsg
+    start pl2_logcat
+
+on post-fs-data
+    start pl2_kmsg
+    start pl2_logcat
+
+service pl2_kmsg /system/bin/sh /system/bin/pl2_kmsg.sh
+    class core
+    user root
+    group root log
+    seclabel u:r:init:s0
+    disabled
+
+service pl2_logcat /system/bin/logcat -b all -v threadtime -f /mnt/pl2_log/logcat_44.log -r 4096 -n 1
+    class core
+    user root
+    group root log
+    seclabel u:r:init:s0
+    disabled
