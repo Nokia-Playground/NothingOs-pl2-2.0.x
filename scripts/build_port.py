@@ -113,16 +113,30 @@ def apply_overlays(mount_root: Path, overlay_dir: Path) -> None:
         os.chmod(dst, mode)
         print(f"  [overlay]  {rel_posix} (mode {oct(mode)})")
 
+    mp_v1 = mount_root / "etc" / "media_profiles_V1_0.xml"
+    mp_vendor = mount_root / "etc" / "media_profiles_vendor.xml"
+    if mp_v1.is_file() and not mp_vendor.exists():
+        shutil.copy2(mp_v1, mp_vendor)
+        os.chmod(mp_vendor, 0o644)
+        print("  [alias]    etc/media_profiles_V1_0.xml -> etc/media_profiles_vendor.xml")
+
 
 def apply_device_extras(mount_root: Path, device_dir: Path) -> None:
     """Copy device-specific init .rc and sepolicy .cil files into system."""
     init_dir = device_dir / "init"
     for rc in list_overlay_files(init_dir):
-        dst = safe_resolve_target(mount_root, f"system/etc/init/{rc.name}")
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(rc, dst)
-        os.chmod(dst, 0o644)
-        print(f"  [init]     system/etc/init/{rc.name}")
+        if rc.suffix == ".sh":
+            dst = safe_resolve_target(mount_root, f"system/bin/{rc.name}")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(rc, dst)
+            os.chmod(dst, 0o755)
+            print(f"  [init-sh]  system/bin/{rc.name}")
+        else:
+            dst = safe_resolve_target(mount_root, f"system/etc/init/{rc.name}")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(rc, dst)
+            os.chmod(dst, 0o644)
+            print(f"  [init]     system/etc/init/{rc.name}")
 
     sepolicy_dir = device_dir / "sepolicy"
     for cil in list_overlay_files(sepolicy_dir):
