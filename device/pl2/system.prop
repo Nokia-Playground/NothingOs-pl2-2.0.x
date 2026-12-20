@@ -17,3 +17,6 @@ ro.setupwizard.mode=DISABLED
 
 # Disable NothingOS logkit service/daemon triggers
 ro.logkit.enabled=0
+
+# Custom port credit shown next to Nothing OS version in About Phone
+ro.nothing.version.id=2.0.2 By Abhi
