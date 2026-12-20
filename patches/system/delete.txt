@@ -27,3 +27,8 @@ system/system_ext/etc/init/perfservice.rc
 system/system_ext/etc/init/nt_core.rc
 system/system_ext/etc/init/dpmd.rc
 system/system_ext/etc/init/vendor.qti.hardware.qccsyshal@1.2-service.rc
+
+# Drop stale prebuilt oat files for patched services.jar (disables missing QTI servicetracker HAL spam)
+system/framework/oat/arm64/services.art
+system/framework/oat/arm64/services.odex
+system/framework/oat/arm64/services.vdex
