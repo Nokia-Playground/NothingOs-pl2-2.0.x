@@ -32,3 +32,7 @@ system/system_ext/etc/init/vendor.qti.hardware.qccsyshal@1.2-service.rc
 system/framework/oat/arm64/services.art
 system/framework/oat/arm64/services.odex
 system/framework/oat/arm64/services.vdex
+
+# Replace NothingOS GmsCore (23.10.15 Chimera ANR loop: "No usable modules")
+# with PixelExperience PL2 A13 standalone PrebuiltGmsCoreSc.apk downloaded in CI.
+system/product/priv-app/GmsCore

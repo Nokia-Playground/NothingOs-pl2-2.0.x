@@ -63,6 +63,17 @@ jobs:
           cp base-assets.sha256 assets/
           (cd assets && sha256sum -c base-assets.sha256)
 
+      - name: Download and stage PixelExperience GmsCore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p patches/system/system/product/priv-app/GmsCore
+          gh release download gmscore-base -R "${{ github.repository }}" \
+            -p PrebuiltGmsCoreSc.apk \
+            -O patches/system/system/product/priv-app/GmsCore/GmsCore.apk
+          echo "bce79e48ada5135d752ff605bbdfb4ed188a5dc99e0816417ed07cf6e00cf89d  patches/system/system/product/priv-app/GmsCore/GmsCore.apk" | sha256sum -c -
+          ls -lh patches/system/system/product/priv-app/GmsCore/GmsCore.apk
+
       - name: Run port build pipeline
         run: |
           sudo python3 scripts/build_port.py \
