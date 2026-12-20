@@ -1,0 +1,11 @@
+# Start QTI perfservice with an init-safe seclabel so QPerformance.jar connects
+# to vendor.perfservice instead of logging "Perf service is unavailable" on every
+# process launch. Replaces system/system_ext/etc/init/perfservice.rc (which
+# lacked a valid domain transition from u:r:init:s0 on PL2).
+
+service vendor.perfservice /system/system_ext/bin/perfservice
+    class main
+    user system
+    group system readproc root
+    seclabel u:r:init:s0
+

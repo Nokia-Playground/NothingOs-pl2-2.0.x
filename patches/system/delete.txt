@@ -18,6 +18,12 @@ system/system_ext/framework/oat/arm/qti-telephony-common.vdex
 system/system_ext/framework/oat/arm64/qti-telephony-common.odex
 system/system_ext/framework/oat/arm64/qti-telephony-common.vdex
 
-# Disable NothingOS logkit triggers and dead vendor.perfservice init (perf-hal-2-0 already runs)
+# Disable NothingOS logkit triggers and dead vendor.perfservice init
+# (vendor.perfservice is started via device/pl2/init/99-pl2-perfservice.rc with seclabel)
 system/system_ext/etc/init/nt_logkit.rc
 system/system_ext/etc/init/perfservice.rc
+
+# Disable dead system_ext init services that fail on PL2 (missing binaries or no SELinux domain transition)
+system/system_ext/etc/init/nt_core.rc
+system/system_ext/etc/init/dpmd.rc
+system/system_ext/etc/init/vendor.qti.hardware.qccsyshal@1.2-service.rc
