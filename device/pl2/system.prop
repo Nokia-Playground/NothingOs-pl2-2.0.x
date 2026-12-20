@@ -20,3 +20,6 @@ ro.logkit.enabled=0
 
 # Custom port credit shown next to Nothing OS version in About Phone
 ro.nothing.version.id=2.0.2 By Abhi
+
+# Use identity color transform matrix (PL2 SDM reports 0 hardware color modes)
+persist.sys.sf.color_saturation=1.0

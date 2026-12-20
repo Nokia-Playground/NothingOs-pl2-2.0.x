@@ -1,2 +1,12 @@
 # Device-specific properties merged into /vendor/build.prop during CI build.
 # Format: key=value (lines starting with # are ignored).
+
+# Tune SurfaceFlinger VSync durations for PL2's ~60 Hz panel (stock values were
+# 24/30 ms and hwc.min.duration=21 ms, exceeding a single 16.67-17.54 ms frame).
+debug.sf.late.sf.duration=15666666
+debug.sf.late.app.duration=16666666
+debug.sf.early.sf.duration=15666666
+debug.sf.early.app.duration=16666666
+debug.sf.earlyGl.sf.duration=15666666
+debug.sf.earlyGl.app.duration=16666666
+debug.sf.hwc.min.duration=17000000

@@ -47,6 +47,9 @@ on property:sys.boot_completed=1
          -exec /vendor/bin/toybox_vendor setfattr -x security.sehash {} \;
     restorecon_recursive /data/system/users/
 
+# Run AFTER vendor.qcom-post-boot completes (sets vendor.post_boot.parsed=1)
+# so init.qcom.post_boot.sh does not overwrite our interactive/scheduler tuning.
+on property:vendor.post_boot.parsed=1
     # SDM630 (soc_id=318): 0-3 = big (2.2 GHz), 4-7 = little (1.84 GHz)
     # Keep background/system-background off the performance cluster.
     write /dev/cpuset/background/cpus 4-7
@@ -55,12 +58,29 @@ on property:sys.boot_completed=1
     write /dev/cpuset/top-app/cpus 0-7
 
     # Restore input boost and interactive responsiveness
-    # (compensates for missing QTI Perf HAL 2.2 on PL2's vendor).
-    write /sys/module/cpu_boost/parameters/input_boost_freq "0:1670400 4:1382400"
+    # (replaces missing QTI Perf HAL 2.2 on PL2's vendor with zero Binder overhead).
+    write /sys/module/cpu_boost/parameters/input_boost_freq "0:2016000 4:1536000"
     write /sys/module/cpu_boost/parameters/input_boost_ms 100
+    write /sys/module/cpu_boost/parameters/sched_boost_on_input 1
     write /sys/devices/system/cpu/cpu0/cpufreq/interactive/io_is_busy 1
     write /sys/devices/system/cpu/cpu0/cpufreq/interactive/hispeed_freq 1670400
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/above_hispeed_delay "19000 1670400:39000"
     write /sys/devices/system/cpu/cpu4/cpufreq/interactive/io_is_busy 1
+    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/hispeed_freq 1382400
+
+    # Scheduler hysteresis (write downmigrate FIRST so kernel allows upmigrate < 85)
+    # and top-app/foreground schedtune responsiveness.
+    write /proc/sys/kernel/sched_downmigrate 60
+    write /proc/sys/kernel/sched_upmigrate 75
+    write /dev/stune/top-app/schedtune.boost 20
+    write /dev/stune/top-app/schedtune.prefer_idle 1
+    write /dev/stune/foreground/schedtune.prefer_idle 1
+
+    # Adreno 508: msm-adreno-tz on 4.4.302 fails to ramp UP past default_pwrlevel
+    # on short UI bursts (tied to kgsl-busmon uint64 underflow). Wake at 700 MHz
+    # (pwrlevel 0) while keeping idle floor at 160 MHz (min_pwrlevel 6) so the
+    # governor smoothly scales down to 160 MHz at idle.
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 0
 
 on property:ro.boot.simslot=1
     setprop persist.radio.multisim.config ss
