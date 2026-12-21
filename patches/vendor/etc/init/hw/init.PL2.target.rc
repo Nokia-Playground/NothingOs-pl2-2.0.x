@@ -91,11 +91,10 @@ on property:vendor.post_boot.parsed=1
     write /dev/stune/top-app/schedtune.prefer_idle 1
     write /dev/stune/foreground/schedtune.prefer_idle 1
 
-    # Adreno 508: msm-adreno-tz on 4.4.302 fails to ramp UP past default_pwrlevel
-    # on short UI bursts (tied to kgsl-busmon uint64 underflow). Wake at 700 MHz
-    # (pwrlevel 0) while keeping idle floor at 160 MHz (min_pwrlevel 6) so the
-    # governor smoothly scales down to 160 MHz at idle.
-    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 0
+    # Adreno 508: wake at 370 MHz (pwrlevel 4) and scale down to 160 MHz at idle.
+    # Requires kernel commit fecd3ba2+ (msm-adreno-tz 60Hz UI burst fast-ramp),
+    # shipped in prebuilt/boot.img.
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 4
 
 on property:ro.boot.simslot=1
     setprop persist.radio.multisim.config ss
