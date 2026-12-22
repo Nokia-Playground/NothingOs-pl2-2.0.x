@@ -36,3 +36,27 @@ system/framework/oat/arm64/services.vdex
 # Replace NothingOS GmsCore (23.10.15 Chimera ANR loop: "No usable modules")
 # with PixelExperience PL2 A13 standalone PrebuiltGmsCoreSc.apk downloaded in CI.
 system/product/priv-app/GmsCore
+
+# Debloat (~505 MB freed for addons)
+# Unused Treble VNDK APEXes (PL2 runs VNDK 33)
+system/apex/com.android.vndk.v30.apex
+system/apex/com.android.vndk.v32.apex
+
+# User-selected prebuilt apps & wallpapers
+system/product/priv-app/PersonalSafety
+system/product/app/NothingWeather
+system/app/NothingWallpapersStub
+
+# Unused system/Nothing/Google components on PL2
+system/product/priv-app/AndroidSystemIntelligence_Features
+system/product/priv-app/PrivateComputeServices
+system/product/priv-app/ANGLE
+system/app/Traceur
+system/product/priv-app/GoogleRestore
+system/system_ext/app/GlyphNotification
+system/system_ext/priv-app/NothingAgreement
+
+# Optional Google apps & offline speech data
+system/product/app/SpeechServicesByGoogle
+system/product/usr/srec
+system/product/app/CalendarGoogle
