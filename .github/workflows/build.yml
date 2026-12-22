@@ -35,7 +35,7 @@ jobs:
       - name: Install Android image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y android-sdk-libsparse-utils e2fsprogs attr python3 gcc-aarch64-linux-gnu cpio gzip
+          sudo apt-get install -y android-sdk-libsparse-utils e2fsprogs zerofree attr python3 gcc-aarch64-linux-gnu cpio gzip
 
       - name: Determine version
         id: meta
@@ -81,7 +81,7 @@ jobs:
             --out-dir out \
             --work-dir work \
             --version "${{ steps.meta.outputs.version }}"
-          ls -lh out/
+          ls -lh work/bundle/ out/
 
       - name: Upload final zip to gofile.io
         id: gofile

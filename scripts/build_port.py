@@ -187,21 +187,16 @@ def patch_ext4_image(
             merge_build_prop(target_prop, props)
             print(f"  [props]    merged {len(props)} entries into {prop_rel_target}")
         run(["df", "-h", str(mount_dir)])
-        print(f"  [trim]     zeroing/trimming free blocks in {raw_img.name}...", flush=True)
-        trim_res = subprocess.run(["fstrim", "-v", str(mount_dir)], check=False)
-        if trim_res.returncode != 0:
-            zero_file = mount_dir / ".pl2_zero_fill"
-            print("  [trim]     fstrim failed; falling back to zero-fill...", flush=True)
-            subprocess.run(
-                ["dd", "if=/dev/zero", f"of={zero_file}", "bs=1M"],
-                check=False,
-            )
-            zero_file.unlink(missing_ok=True)
-            run(["sync"])
+        run(["sync"])
     finally:
         run(["umount", str(mount_dir)])
 
     run(["e2fsck", "-fy", str(raw_img)])
+    if shutil.which("zerofree"):
+        print(f"  [zerofree] zeroing unallocated blocks in {raw_img.name}...", flush=True)
+        run(["zerofree", "-v", str(raw_img)])
+    else:
+        print(f"  [warn]     zerofree not found; free blocks in {raw_img.name} may retain deleted data", flush=True)
     actual_size = raw_img.stat().st_size
     if actual_size > max_size:
         raise RuntimeError(f"{raw_img.name} size {actual_size} exceeds partition budget {max_size}")
