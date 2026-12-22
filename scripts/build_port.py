@@ -186,6 +186,18 @@ def patch_ext4_image(
             target_prop = safe_resolve_target(mount_dir, prop_rel_target)
             merge_build_prop(target_prop, props)
             print(f"  [props]    merged {len(props)} entries into {prop_rel_target}")
+        run(["df", "-h", str(mount_dir)])
+        print(f"  [trim]     zeroing/trimming free blocks in {raw_img.name}...", flush=True)
+        trim_res = subprocess.run(["fstrim", "-v", str(mount_dir)], check=False)
+        if trim_res.returncode != 0:
+            zero_file = mount_dir / ".pl2_zero_fill"
+            print("  [trim]     fstrim failed; falling back to zero-fill...", flush=True)
+            subprocess.run(
+                ["dd", "if=/dev/zero", f"of={zero_file}", "bs=1M"],
+                check=False,
+            )
+            zero_file.unlink(missing_ok=True)
+            run(["sync"])
     finally:
         run(["umount", str(mount_dir)])
 
