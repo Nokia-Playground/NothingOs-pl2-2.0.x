@@ -133,6 +133,10 @@ jobs:
             if [[ -n "${{ steps.gofile.outputs.url }}" ]]; then
               echo "- **gofile.io Download:** ${{ steps.gofile.outputs.url }}"
             fi
+            if [[ -f work/build_summary.md ]]; then
+              echo ""
+              cat work/build_summary.md
+            fi
             echo ""
             echo "### Output Checksums"
             echo '```'

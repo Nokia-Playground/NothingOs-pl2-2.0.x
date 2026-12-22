@@ -156,8 +156,8 @@ def patch_ext4_image(
     prop_file: Path,
     prop_rel_target: str,
     device_extras_dir: Path | None = None,
-) -> bool:
-    """Mount an ext4 image rw, apply patches, verify fsck, and return whether modified."""
+) -> dict[str, object]:
+    """Mount an ext4 image rw, apply patches, verify fsck, zerofree, and return stats."""
     deletions = parse_lines(delete_file)
     overlays = list_overlay_files(overlay_dir)
     props = parse_props(prop_file)
@@ -167,9 +167,19 @@ def patch_ext4_image(
         else []
     )
 
+    stats: dict[str, object] = {
+        "name": raw_img.name,
+        "modified": False,
+        "df_line": "untouched",
+        "zerofree": "skipped",
+        "deleted_count": len(deletions),
+        "overlay_count": len(overlays),
+        "props_count": len(props),
+    }
+
     if not any([deletions, overlays, props, extras]):
         print(f"No patches for {raw_img.name}; keeping base image untouched.")
-        return False
+        return stats
 
     run(["e2fsck", "-fy", str(raw_img)])
     if raw_img.stat().st_size < max_size:
@@ -186,7 +196,11 @@ def patch_ext4_image(
             target_prop = safe_resolve_target(mount_dir, prop_rel_target)
             merge_build_prop(target_prop, props)
             print(f"  [props]    merged {len(props)} entries into {prop_rel_target}")
-        run(["df", "-h", str(mount_dir)])
+        df_out = subprocess.check_output(["df", "-h", str(mount_dir)], text=True).strip()
+        print(df_out, flush=True)
+        df_lines = df_out.splitlines()
+        if len(df_lines) >= 2:
+            stats["df_line"] = df_lines[-1]
         run(["sync"])
     finally:
         run(["umount", str(mount_dir)])
@@ -194,13 +208,21 @@ def patch_ext4_image(
     run(["e2fsck", "-fy", str(raw_img)])
     if shutil.which("zerofree"):
         print(f"  [zerofree] zeroing unallocated blocks in {raw_img.name}...", flush=True)
-        run(["zerofree", "-v", str(raw_img)])
+        zf = subprocess.run(["zerofree", "-v", str(raw_img)], capture_output=True, text=True, check=True)
+        zf_out = (zf.stdout + zf.stderr).strip()
+        if zf_out:
+            print(f"  [zerofree] {zf_out}", flush=True)
+            stats["zerofree"] = zf_out.splitlines()[-1]
+        else:
+            stats["zerofree"] = "ok"
     else:
         print(f"  [warn]     zerofree not found; free blocks in {raw_img.name} may retain deleted data", flush=True)
+        stats["zerofree"] = "unavailable"
     actual_size = raw_img.stat().st_size
     if actual_size > max_size:
         raise RuntimeError(f"{raw_img.name} size {actual_size} exceeds partition budget {max_size}")
-    return True
+    stats["modified"] = True
+    return stats
 
 
 def write_flash_scripts(bundle_dir: Path, version: str, rom_name: str) -> None:
@@ -325,7 +347,7 @@ def main() -> None:
     sparse_sys.unlink()
 
     # 3. Patch system_raw.img and vendor.img
-    sys_modified = patch_ext4_image(
+    sys_stats = patch_ext4_image(
         raw_img=raw_sys,
         max_size=int(cfg["partitions"]["system"]),
         mount_dir=mnt_dir / "system",
@@ -335,7 +357,7 @@ def main() -> None:
         prop_rel_target="system/build.prop",
         device_extras_dir=device_dir,
     )
-    patch_ext4_image(
+    vendor_stats = patch_ext4_image(
         raw_img=vendor_work,
         max_size=int(cfg["partitions"]["vendor"]),
         mount_dir=mnt_dir / "vendor",
@@ -360,6 +382,30 @@ def main() -> None:
             zf.write(item, arcname=item.name)
 
     sha_file = write_sha256(out_zip)
+    summary_lines = [
+        "### Partition Space & Zero-Fill",
+        "| Partition | `df -h` (Size / Used / Avail / Use%) | `zerofree` (zeroed/free/total) | Deletes | Overlays | Props |",
+        "|---|---|---|---|---|---|",
+    ]
+    for label, st in (("system", sys_stats), ("vendor", vendor_stats)):
+        df_parts = str(st["df_line"]).split()
+        df_disp = " / ".join(df_parts[1:5]) if len(df_parts) >= 5 else str(st["df_line"])
+        summary_lines.append(
+            f"| `{label}` | {df_disp} | `{st['zerofree']}` | {st['deleted_count']} | {st['overlay_count']} | {st['props_count']} |"
+        )
+    summary_lines += [
+        "",
+        "### Artifact Sizes",
+        "| File | Size |",
+        "|---|---|",
+    ]
+    for fname in ("boot.img", "vendor.img", "system.img"):
+        fpath = bundle_dir / fname
+        if fpath.exists():
+            summary_lines.append(f"| `{fname}` | {fpath.stat().st_size / (1024**2):.2f} MiB |")
+    summary_lines.append(f"| `{out_zip.name}` | **{out_zip.stat().st_size / (1024**2):.2f} MiB** |")
+    (work / "build_summary.md").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
+
     print(f"Build complete: {out_zip} ({out_zip.stat().st_size / (1024**2):.2f} MiB)")
     print(f"Checksum file:  {sha_file}")
 
